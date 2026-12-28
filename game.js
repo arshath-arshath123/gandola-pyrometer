@@ -36,6 +36,18 @@
       vx: 0,
       vy: 0,
     },
+    player: {
+      x: CANVAS_WIDTH / 2,
+      y: 530,
+      width: 28,
+      height: 46,
+      speed: 240,
+      vx: 0,
+      vy: 0,
+      facing: 1,
+      animState: "idle", // "idle" | "walk" | "interact"
+      animTime: 0,
+    },
     pyrometer: {
       aimX: CANVAS_WIDTH / 2,
       aimY: CANVAS_HEIGHT / 2,
@@ -136,6 +148,13 @@
     state.gondola.y = 120;
     state.gondola.vx = 0;
     state.gondola.vy = 0;
+    state.player.x = CANVAS_WIDTH / 2;
+    state.player.y = 530;
+    state.player.vx = 0;
+    state.player.vy = 0;
+    state.player.facing = 1;
+    state.player.animState = "idle";
+    state.player.animTime = 0;
     state.pyrometer.active = false;
     state.pyrometer.reading = 320;
   }
@@ -187,7 +206,7 @@
 
     state.elapsedTime += dt;
 
-    // Gondola movement (WASD / Arrow keys)
+    // Player movement (WASD / Arrow keys)
     let moveX = 0;
     let moveY = 0;
     if (input.keys.has("ArrowLeft") || input.keys.has("KeyA")) moveX -= 1;
@@ -201,23 +220,43 @@
       moveY *= inv;
     }
 
-    state.gondola.vx = moveX * state.gondola.speed;
-    state.gondola.vy = moveY * state.gondola.speed;
+    const p = state.player;
+    p.vx = moveX * p.speed;
+    p.vy = moveY * p.speed;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
 
-    state.gondola.x += state.gondola.vx * dt;
-    state.gondola.y += state.gondola.vy * dt;
+    if (moveX !== 0) {
+      p.facing = moveX > 0 ? 1 : -1;
+    }
 
-    // Clamp gondola within canvas bounds
-    const halfW = state.gondola.width / 2;
-    const halfH = state.gondola.height / 2;
-    state.gondola.x = Math.max(halfW, Math.min(CANVAS_WIDTH - halfW, state.gondola.x));
-    state.gondola.y = Math.max(halfH + 40, Math.min(CANVAS_HEIGHT - halfH - 20, state.gondola.y));
+    // Clamp player inside playable screen
+    const pHalfW = p.width / 2 + 4;
+    const pHalfH = p.height / 2 + 4;
+    p.x = Math.max(pHalfW, Math.min(CANVAS_WIDTH - pHalfW, p.x));
+    p.y = Math.max(pHalfH + 40, Math.min(CANVAS_HEIGHT - pHalfH - 12, p.y));
 
     // Pyrometer activation (Mouse button or Space)
     state.pyrometer.active = input.mouse.isDown || input.keys.has("Space");
     state.pyrometer.reading = state.pyrometer.active
       ? Math.min(state.maxTemperature, state.temperature + 180)
       : state.temperature;
+
+    // Player animation state
+    p.animTime += dt;
+    if (state.pyrometer.active) {
+      p.animState = "interact";
+      p.facing = state.pyrometer.aimX >= p.x ? 1 : -1;
+    } else if (moveX !== 0 || moveY !== 0) {
+      p.animState = "walk";
+    } else {
+      p.animState = "idle";
+    }
+
+    // Gondola follows player X smoothly along the cable
+    const targetGondolaX = p.x;
+    state.gondola.x += (targetGondolaX - state.gondola.x) * Math.min(1, dt * 5);
+    state.gondola.y = getCableY(state.gondola.x, 0) + 56;
   }
 
   // Rendering System
@@ -515,6 +554,82 @@
     ctx.fillRect(x - 8, y + height / 2 - 2, 16, 7);
   }
 
+  function renderPlayer() {
+    const p = state.player;
+    const t = p.animTime;
+
+    let bobY = 0;
+    let legSwing = 0;
+    let armAngle = 0;
+
+    if (p.animState === "idle") {
+      bobY = Math.sin(t * 3.2) * 1.5;
+    } else if (p.animState === "walk") {
+      bobY = Math.abs(Math.sin(t * 12)) * -3;
+      legSwing = Math.sin(t * 12) * 7;
+      armAngle = Math.sin(t * 12) * 0.4;
+    } else if (p.animState === "interact") {
+      bobY = 1;
+      armAngle = -0.65;
+    }
+
+    ctx.save();
+    ctx.translate(p.x, p.y + bobY);
+    ctx.scale(p.facing, 1);
+
+    // Legs
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-4, 8);
+    ctx.lineTo(-4 - legSwing, 22);
+    ctx.moveTo(4, 8);
+    ctx.lineTo(4 + legSwing, 22);
+    ctx.stroke();
+
+    // Torso (insulated industrial jacket)
+    ctx.fillStyle = "#eab308";
+    ctx.strokeStyle = "#fef08a";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-10, -10, 20, 20, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Head
+    ctx.fillStyle = "#fde68a";
+    ctx.beginPath();
+    ctx.arc(0, -17, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Safety helmet & visor
+    ctx.fillStyle = "#f97316";
+    ctx.beginPath();
+    ctx.arc(0, -19, 8, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(2, -19, 6, 4);
+
+    // Arm & handheld pyrometer controller
+    ctx.save();
+    ctx.translate(4, -4);
+    ctx.rotate(armAngle);
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(12, 2);
+    ctx.stroke();
+
+    // Pyrometer device
+    ctx.fillStyle = p.animState === "interact" ? "#ff5722" : "#475569";
+    ctx.fillRect(10, -2, 8, 6);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
   function renderPyrometerBeamAndReticle() {
     const { x, y } = state.gondola;
     const { aimX, aimY, active } = state.pyrometer;
@@ -579,6 +694,7 @@
 
     if (state.gameState === GAME_STATES.PLAYING || state.gameState === GAME_STATES.PAUSED) {
       renderGondola();
+      renderPlayer();
       renderPyrometerBeamAndReticle();
       renderHUD();
     }
