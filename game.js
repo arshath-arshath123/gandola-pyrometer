@@ -84,6 +84,17 @@
       { id: 3, x: 590, y: 0, radius: 18, rotation: 0, filament: "green", temperature: 580, cooldown: 0 },
       { id: 4, x: 810, y: 0, radius: 18, rotation: 0, filament: "blue", temperature: 380, cooldown: 0 },
     ],
+    platforms: [
+      { x: 240, y: 460, w: 180, h: 18, type: "conveyor", beltSpeed: 70 },
+      { x: 540, y: 460, w: 180, h: 18, type: "conveyor", beltSpeed: -70 },
+      { x: 390, y: 370, w: 180, h: 16, type: "platform", beltSpeed: 0 },
+    ],
+    obstacles: [
+      { x: 30, y: 381, w: 56, h: 44, type: "kiln" },
+      { x: CANVAS_WIDTH - 86, y: 351, w: 56, h: 44, type: "kiln" },
+      { x: 0, y: 425, w: 135, h: 175, type: "cliff" },
+      { x: CANVAS_WIDTH - 145, y: 425, w: 145, h: 175, type: "cliff" },
+    ],
   };
 
   // Input State (Keyboard & Mouse)
@@ -203,6 +214,63 @@
     state.gameState = GAME_STATES.GAME_OVER;
   }
 
+  function getPlayerBox() {
+    const p = state.player;
+    return {
+      x: p.x - p.width / 2,
+      y: p.y - p.height / 2,
+      w: p.width,
+      h: p.height,
+    };
+  }
+
+  function resolveAABB(box, solid) {
+    const overlapX = Math.min(box.x + box.w, solid.x + solid.w) - Math.max(box.x, solid.x);
+    const overlapY = Math.min(box.y + box.h, solid.y + solid.h) - Math.max(box.y, solid.y);
+    if (overlapX <= 0 || overlapY <= 0) return false;
+
+    const p = state.player;
+    if (overlapX < overlapY) {
+      const boxCenterX = box.x + box.w / 2;
+      const solidCenterX = solid.x + solid.w / 2;
+      p.x += boxCenterX < solidCenterX ? -overlapX : overlapX;
+    } else {
+      const boxCenterY = box.y + box.h / 2;
+      const solidCenterY = solid.y + solid.h / 2;
+      p.y += boxCenterY < solidCenterY ? -overlapY : overlapY;
+    }
+    return true;
+  }
+
+  function resolveCollisions(dt) {
+    const p = state.player;
+
+    // Solid obstacles (kiln stations, rocky cliffs)
+    for (const obs of state.obstacles) {
+      resolveAABB(getPlayerBox(), obs);
+    }
+
+    // Gondola platform & conveyor belts
+    for (const plat of state.platforms) {
+      const box = getPlayerBox();
+      if (resolveAABB(box, plat)) {
+        // Apply conveyor belt push when standing on top
+        if (plat.type === "conveyor" && p.y < plat.y) {
+          p.x += plat.beltSpeed * dt;
+        }
+      }
+    }
+
+    // Gondola cabin collision
+    const g = state.gondola;
+    resolveAABB(getPlayerBox(), {
+      x: g.x - g.width / 2,
+      y: g.y - g.height / 2,
+      w: g.width,
+      h: g.height,
+    });
+  }
+
   function cycleSheaveFilament(sheave) {
     const idx = FILAMENT_ORDER.indexOf(sheave.filament);
     const next = FILAMENT_ORDER[(idx + 1) % FILAMENT_ORDER.length];
@@ -274,6 +342,8 @@
     p.vy = moveY * p.speed;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
+
+    resolveCollisions(dt);
 
     if (moveX !== 0) {
       p.facing = moveX > 0 ? 1 : -1;
@@ -577,11 +647,41 @@
     }
   }
 
+  function renderPlatforms() {
+    for (const plat of state.platforms) {
+      ctx.save();
+      ctx.fillStyle = plat.type === "conveyor" ? "#334155" : "#475569";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      if (plat.type === "conveyor") {
+        // Animated conveyor belt chevrons
+        const dir = plat.beltSpeed >= 0 ? 1 : -1;
+        const offset = ((state.envTime * Math.abs(plat.beltSpeed)) % 24) * dir;
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2;
+        for (let x = plat.x + 12 + (offset % 24); x < plat.x + plat.w - 8; x += 24) {
+          ctx.beginPath();
+          ctx.moveTo(x - 4 * dir, plat.y + 4);
+          ctx.lineTo(x + 3 * dir, plat.y + plat.h / 2);
+          ctx.lineTo(x - 4 * dir, plat.y + plat.h - 4);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
   function renderBackground() {
     renderSkyAndMountains();
     renderClouds();
     renderTramwayCablesAndPylons();
     renderRockyCliffsAndKilns();
+    renderPlatforms();
   }
 
   function renderGondola() {
