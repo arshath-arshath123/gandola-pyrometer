@@ -230,13 +230,48 @@
         { id: 1, x: 280, y: 0, radius: 18, rotation: 0, filament: "yellow", targetFilament: "red", regulatedTimer: 0, temperature: 480, targetTemp: 600, heatingRate: 16, coolingRate: 70, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
         { id: 2, x: 680, y: 0, radius: 18, rotation: 0, filament: "red", targetFilament: "yellow", regulatedTimer: 0, temperature: 460, targetTemp: 600, heatingRate: 18, coolingRate: 70, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
       ];
+      state.platforms = [
+        { x: 240, y: 460, w: 180, h: 18, type: "conveyor", beltSpeed: 70, targetBeltSpeed: 70 },
+        { x: 540, y: 460, w: 180, h: 18, type: "conveyor", beltSpeed: -70, targetBeltSpeed: -70 },
+        { x: 390, y: 370, w: 180, h: 16, type: "platform", beltSpeed: 0, targetBeltSpeed: 0 },
+      ];
+      state.conveyorCrates = [
+        { platformIndex: 0, x: 290, w: 18, h: 14 },
+        { platformIndex: 1, x: 640, w: 18, h: 14 },
+      ];
+      state.ambientCabins = [
+        { progress: 0.15, speed: 0.045, lane: 0, color: "#3b82f6" },
+        { progress: 0.68, speed: 0.045, lane: 0, color: "#e11d48" },
+        { progress: 0.42, speed: -0.035, lane: 1, color: "#10b981" },
+      ];
     } else {
-      state.stageGoal = 9;
+      state.stageGoal = 10;
       state.crosswind = 25;
       state.sheaves = [
-        { id: 1, x: 210, y: 0, radius: 18, rotation: 0, filament: "blue", targetFilament: "red", regulatedTimer: 0, temperature: 520, targetTemp: 620, heatingRate: 22, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
-        { id: 2, x: 480, y: 0, radius: 18, rotation: 0, filament: "green", targetFilament: "yellow", regulatedTimer: 0, temperature: 540, targetTemp: 620, heatingRate: 24, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
-        { id: 3, x: 750, y: 0, radius: 18, rotation: 0, filament: "red", targetFilament: "green", regulatedTimer: 0, temperature: 500, targetTemp: 620, heatingRate: 24, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+        { id: 1, x: 165, y: 0, radius: 18, rotation: 0, filament: "blue", targetFilament: "red", regulatedTimer: 0, temperature: 520, targetTemp: 620, heatingRate: 22, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+        { id: 2, x: 375, y: 0, radius: 18, rotation: 0, filament: "green", targetFilament: "yellow", regulatedTimer: 0, temperature: 540, targetTemp: 620, heatingRate: 24, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+        { id: 3, x: 585, y: 0, radius: 18, rotation: 0, filament: "red", targetFilament: "green", regulatedTimer: 0, temperature: 500, targetTemp: 620, heatingRate: 24, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+        { id: 4, x: 795, y: 0, radius: 18, rotation: 0, filament: "yellow", targetFilament: "blue", regulatedTimer: 0, temperature: 530, targetTemp: 620, heatingRate: 25, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+      ];
+      state.platforms = [
+        { x: 170, y: 470, w: 150, h: 16, type: "conveyor", beltSpeed: 85, targetBeltSpeed: 85 },
+        { x: 405, y: 440, w: 150, h: 16, type: "conveyor", beltSpeed: -90, targetBeltSpeed: -90 },
+        { x: 640, y: 470, w: 150, h: 16, type: "conveyor", beltSpeed: 85, targetBeltSpeed: 85 },
+        { x: 260, y: 360, w: 100, h: 14, type: "platform", beltSpeed: 0, targetBeltSpeed: 0 },
+        { x: 430, y: 315, w: 100, h: 14, type: "platform", beltSpeed: 0, targetBeltSpeed: 0 },
+        { x: 600, y: 360, w: 100, h: 14, type: "platform", beltSpeed: 0, targetBeltSpeed: 0 },
+      ];
+      state.conveyorCrates = [
+        { platformIndex: 0, x: 210, w: 18, h: 14 },
+        { platformIndex: 1, x: 470, w: 18, h: 14 },
+        { platformIndex: 2, x: 690, w: 18, h: 14 },
+      ];
+      state.ambientCabins = [
+        { progress: 0.1, speed: 0.06, lane: 0, color: "#3b82f6" },
+        { progress: 0.45, speed: 0.06, lane: 0, color: "#e11d48" },
+        { progress: 0.8, speed: 0.06, lane: 0, color: "#f59e0b" },
+        { progress: 0.25, speed: -0.05, lane: 1, color: "#10b981" },
+        { progress: 0.7, speed: -0.05, lane: 1, color: "#8b5cf6" },
       ];
     }
   }
@@ -373,6 +408,14 @@
       state.score += 100;
       sheave.regulatedTimer = 1.6;
       state.activationCount += 1;
+
+      // Interconnected node stabilization boost for adjacent nodes
+      const idx = state.sheaves.indexOf(sheave);
+      const neighbor = state.sheaves[(idx + 1) % state.sheaves.length];
+      if (neighbor && neighbor !== sheave) {
+        neighbor.temperature = Math.max(320, neighbor.temperature - 20);
+      }
+
       if (state.activationCount % 3 === 0) {
         reverseConveyors();
       }
@@ -1040,6 +1083,23 @@
   }
 
   function renderSheaves() {
+    // Render interconnected node links
+    if (state.sheaves.length > 1) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      for (let i = 0; i < state.sheaves.length; i++) {
+        const s = state.sheaves[i];
+        const sy = s.y || getCableY(s.x, 0);
+        if (i === 0) ctx.moveTo(s.x, sy);
+        else ctx.lineTo(s.x, sy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
     for (const sheave of state.sheaves) {
       const cfg = FILAMENT_CONFIG[sheave.filament];
       const y = sheave.y || getCableY(sheave.x, 0);
