@@ -31,6 +31,7 @@
   const state = {
     gameState: GAME_STATES.MENU,
     level: 1,
+    stageGoal: 6,
     crosswind: 0, // Disabled in Level 1
     tutorial: {
       active: true,
@@ -532,8 +533,14 @@
       if (sheave.temperature > sheave.core.toleranceTemp) {
         const excess = (sheave.temperature - sheave.core.toleranceTemp) / (sheave.core.meltingThreshold - sheave.core.toleranceTemp);
         sheave.core.integrity = Math.max(0, sheave.core.integrity - (12 + excess * 28) * dt);
-      } else if (isMatched && sheave.core.integrity < 100) {
-        sheave.core.integrity = Math.min(100, sheave.core.integrity + 10 * dt);
+      } else {
+        // Award points for maintaining safe kiln temperatures
+        if (isMatched) {
+          state.score += 12 * dt;
+        }
+        if (isMatched && sheave.core.integrity < 100) {
+          sheave.core.integrity = Math.min(100, sheave.core.integrity + 10 * dt);
+        }
       }
 
       if (sheave.temperature >= sheave.core.meltingThreshold || sheave.core.integrity <= 0) {
@@ -1127,24 +1134,34 @@
   }
 
   function renderHUD() {
-    ctx.fillStyle = "rgba(10, 14, 23, 0.75)";
-    ctx.fillRect(12, 10, 460, 26);
+    const beltDir = state.platforms[0].targetBeltSpeed >= 0 ? "R/L" : "L/R";
+    const progressPct = Math.min(100, Math.round((state.activationCount / state.stageGoal) * 100));
+
+    ctx.fillStyle = "rgba(10, 14, 23, 0.8)";
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(12, 10, 480, 42, 6);
+    ctx.fill();
+    ctx.stroke();
 
     ctx.fillStyle = "#f3f6ff";
-    ctx.font = "14px monospace";
+    ctx.font = "13px monospace";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(
-      `LVL: ${state.level}   SCORE: ${Math.floor(state.score)}   TEMP: ${Math.round(state.pyrometer.reading)}K   ACTS: ${state.activationCount}`,
+      `LVL: ${state.level}   SCORE: ${Math.floor(state.score)}   ACTS: ${state.activationCount}/${state.stageGoal} (${progressPct}%)`,
       22,
       23
     );
 
-    if (state.level === 1 && state.elapsedTime < 8) {
-      ctx.fillStyle = "rgba(148, 163, 184, 0.9)";
-      ctx.font = "12px monospace";
-      ctx.fillText("Click a sheave or press E / 1-4 to match TGT color", 16, 48);
-    }
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "12px monospace";
+    ctx.fillText(
+      `BELTS: ${beltDir}   PYRO: ${Math.round(state.pyrometer.reading)}K`,
+      22,
+      41
+    );
 
     if (state.reversalNoticeTimer > 0) {
       ctx.fillStyle = "rgba(245, 158, 11, 0.95)";
@@ -1157,7 +1174,7 @@
   }
 
   function renderZoneStatusPanel() {
-    const panelW = 240;
+    const panelW = 300;
     const rowH = 22;
     const panelH = 14 + state.sheaves.length * rowH;
     const panelX = CANVAS_WIDTH - panelW - 12;
@@ -1179,20 +1196,29 @@
       const curCfg = FILAMENT_CONFIG[sheave.filament];
       const tgtCfg = FILAMENT_CONFIG[sheave.targetFilament];
       const matched = sheave.filament === sheave.targetFilament;
+      const coreStatus =
+        sheave.temperature > sheave.core.toleranceTemp
+          ? "CRIT"
+          : sheave.temperature > sheave.core.toleranceTemp - 120
+            ? "WARN"
+            : "SAFE";
 
       ctx.textAlign = "left";
       ctx.fillStyle = "#cbd5e1";
       ctx.fillText(`Z${sheave.id}`, panelX + 10, y);
 
       ctx.fillStyle = curCfg.color;
-      ctx.fillText(`FIL:${curCfg.label}`, panelX + 36, y);
+      ctx.fillText(`FIL:${curCfg.label}`, panelX + 34, y);
 
       ctx.fillStyle = tgtCfg.color;
-      ctx.fillText(`TGT:${tgtCfg.label}`, panelX + 102, y);
+      ctx.fillText(`TGT:${tgtCfg.label}`, panelX + 96, y);
+
+      ctx.fillStyle = matched ? "#4ade80" : "#fbbf24";
+      ctx.fillText(`${Math.round(sheave.temperature)}K`, panelX + 162, y);
 
       ctx.textAlign = "right";
-      ctx.fillStyle = matched ? "#4ade80" : sheave.temperature > sheave.core.toleranceTemp ? "#f87171" : "#fbbf24";
-      ctx.fillText(`${Math.round(sheave.temperature)}K`, panelX + panelW - 10, y);
+      ctx.fillStyle = coreStatus === "CRIT" ? "#f87171" : coreStatus === "WARN" ? "#fbbf24" : "#4ade80";
+      ctx.fillText(`CORE:${coreStatus}`, panelX + panelW - 10, y);
     });
   }
 
