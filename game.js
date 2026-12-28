@@ -15,6 +15,7 @@
     MENU: "MENU",
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
+    LEVEL_COMPLETE: "LEVEL_COMPLETE",
     GAME_OVER: "GAME_OVER",
   });
 
@@ -131,6 +132,16 @@
     };
   }
 
+  const UI_BUTTONS = {
+    retry: { x: CANVAS_WIDTH / 2 - 140, y: CANVAS_HEIGHT / 2 + 56, w: 120, h: 40, label: "RETRY" },
+    nextLevel: { x: CANVAS_WIDTH / 2 + 20, y: CANVAS_HEIGHT / 2 + 56, w: 120, h: 40, label: "LEVEL 2" },
+    retryCenter: { x: CANVAS_WIDTH / 2 - 65, y: CANVAS_HEIGHT / 2 + 56, w: 130, h: 40, label: "RETRY" },
+  };
+
+  function isPointInRect(px, py, r) {
+    return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
+  }
+
   // Keyboard Controls
   window.addEventListener("keydown", (event) => {
     const code = event.code;
@@ -177,8 +188,18 @@
     input.mouse.y = pos.y;
     input.mouse.isDown = true;
 
-    if (state.gameState === GAME_STATES.MENU || state.gameState === GAME_STATES.GAME_OVER) {
+    if (state.gameState === GAME_STATES.MENU) {
       startGame();
+    } else if (state.gameState === GAME_STATES.LEVEL_COMPLETE) {
+      if (isPointInRect(pos.x, pos.y, UI_BUTTONS.retry)) {
+        startLevel(state.level);
+      } else if (isPointInRect(pos.x, pos.y, UI_BUTTONS.nextLevel)) {
+        startLevel(state.level + 1);
+      }
+    } else if (state.gameState === GAME_STATES.GAME_OVER) {
+      if (isPointInRect(pos.x, pos.y, UI_BUTTONS.retryCenter)) {
+        startLevel(state.level);
+      }
     } else if (state.gameState === GAME_STATES.PLAYING) {
       for (const sheave of state.sheaves) {
         const dx = pos.x - sheave.x;
@@ -203,12 +224,27 @@
     state.tutorial.step = 0;
     state.tutorial.stepTimer = 0;
     if (levelNum === 1) {
+      state.stageGoal = 6;
       state.crosswind = 0; // Calm mountain tramway
       state.sheaves = [
         { id: 1, x: 280, y: 0, radius: 18, rotation: 0, filament: "yellow", targetFilament: "red", regulatedTimer: 0, temperature: 480, targetTemp: 600, heatingRate: 16, coolingRate: 70, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
         { id: 2, x: 680, y: 0, radius: 18, rotation: 0, filament: "red", targetFilament: "yellow", regulatedTimer: 0, temperature: 460, targetTemp: 600, heatingRate: 18, coolingRate: 70, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
       ];
+    } else {
+      state.stageGoal = 9;
+      state.crosswind = 25;
+      state.sheaves = [
+        { id: 1, x: 210, y: 0, radius: 18, rotation: 0, filament: "blue", targetFilament: "red", regulatedTimer: 0, temperature: 520, targetTemp: 620, heatingRate: 22, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+        { id: 2, x: 480, y: 0, radius: 18, rotation: 0, filament: "green", targetFilament: "yellow", regulatedTimer: 0, temperature: 540, targetTemp: 620, heatingRate: 24, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+        { id: 3, x: 750, y: 0, radius: 18, rotation: 0, filament: "red", targetFilament: "green", regulatedTimer: 0, temperature: 500, targetTemp: 620, heatingRate: 24, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+      ];
     }
+  }
+
+  function startLevel(levelNum) {
+    resetGameState();
+    loadLevel(levelNum);
+    state.gameState = GAME_STATES.PLAYING;
   }
 
   // State Transitions
@@ -245,6 +281,11 @@
     } else if (state.gameState === GAME_STATES.PAUSED) {
       state.gameState = GAME_STATES.PLAYING;
     }
+  }
+
+  function triggerLevelComplete() {
+    state.highScore = Math.max(state.highScore, Math.floor(state.score));
+    state.gameState = GAME_STATES.LEVEL_COMPLETE;
   }
 
   function triggerGameOver() {
@@ -547,6 +588,11 @@
         triggerGameOver();
         return;
       }
+    }
+
+    if (state.activationCount >= state.stageGoal) {
+      triggerLevelComplete();
+      return;
     }
 
     updateTutorial(dt);
@@ -1297,6 +1343,23 @@
     ctx.fillText(subtitle, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 18);
   }
 
+  function renderButton(btn, fillColor) {
+    const hovered = isPointInRect(input.mouse.x, input.mouse.y, btn);
+    ctx.fillStyle = hovered ? "#fb923c" : fillColor;
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(btn.x, btn.y, btn.w, btn.h, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 15px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(btn.label, btn.x + btn.w / 2, btn.y + btn.h / 2);
+  }
+
   function render() {
     renderBackground();
 
@@ -1315,11 +1378,19 @@
       renderOverlay("GONDOLA PYROMETER", "Press ENTER, SPACE, or Click to Start");
     } else if (state.gameState === GAME_STATES.PAUSED) {
       renderOverlay("PAUSED", "Press P or ESC to Resume");
+    } else if (state.gameState === GAME_STATES.LEVEL_COMPLETE) {
+      renderOverlay(
+        `LEVEL ${state.level} COMPLETE!`,
+        `Score: ${Math.floor(state.score)}  |  High Score: ${state.highScore}  |  All Fragile Cores Protected`
+      );
+      renderButton(UI_BUTTONS.retry, "#475569");
+      renderButton(UI_BUTTONS.nextLevel, "#16a34a");
     } else if (state.gameState === GAME_STATES.GAME_OVER) {
       renderOverlay(
         "GAME OVER",
-        `Score: ${Math.floor(state.score)}  |  High Score: ${state.highScore}  |  Press ENTER or Click to Restart`
+        `Score: ${Math.floor(state.score)}  |  High Score: ${state.highScore}  |  Fragile Core Melted`
       );
+      renderButton(UI_BUTTONS.retryCenter, "#dc2626");
     }
   }
 
