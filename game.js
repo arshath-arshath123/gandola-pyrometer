@@ -1152,6 +1152,48 @@
       ctx.textAlign = "center";
       ctx.fillText("CONVEYOR DIRECTION REVERSED!", CANVAS_WIDTH / 2, 24);
     }
+
+    renderZoneStatusPanel();
+  }
+
+  function renderZoneStatusPanel() {
+    const panelW = 240;
+    const rowH = 22;
+    const panelH = 14 + state.sheaves.length * rowH;
+    const panelX = CANVAS_WIDTH - panelW - 12;
+    const panelY = 10;
+
+    ctx.fillStyle = "rgba(10, 14, 23, 0.8)";
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(panelX, panelY, panelW, panelH, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "11px monospace";
+    ctx.textBaseline = "middle";
+
+    state.sheaves.forEach((sheave, i) => {
+      const y = panelY + 18 + i * rowH;
+      const curCfg = FILAMENT_CONFIG[sheave.filament];
+      const tgtCfg = FILAMENT_CONFIG[sheave.targetFilament];
+      const matched = sheave.filament === sheave.targetFilament;
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillText(`Z${sheave.id}`, panelX + 10, y);
+
+      ctx.fillStyle = curCfg.color;
+      ctx.fillText(`FIL:${curCfg.label}`, panelX + 36, y);
+
+      ctx.fillStyle = tgtCfg.color;
+      ctx.fillText(`TGT:${tgtCfg.label}`, panelX + 102, y);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = matched ? "#4ade80" : sheave.temperature > sheave.core.toleranceTemp ? "#f87171" : "#fbbf24";
+      ctx.fillText(`${Math.round(sheave.temperature)}K`, panelX + panelW - 10, y);
+    });
   }
 
   function renderTutorial() {
