@@ -1261,6 +1261,7 @@
   function renderHUD() {
     const beltDir = state.platforms[0].targetBeltSpeed >= 0 ? "R/L" : "L/R";
     const progressPct = Math.min(100, Math.round((state.activationCount / state.stageGoal) * 100));
+    const nextRev = 3 - (state.activationCount % 3);
 
     ctx.fillStyle = "rgba(10, 14, 23, 0.8)";
     ctx.strokeStyle = "#334155";
@@ -1283,7 +1284,7 @@
     ctx.fillStyle = "#94a3b8";
     ctx.font = "12px monospace";
     ctx.fillText(
-      `BELTS: ${beltDir}   PYRO: ${Math.round(state.pyrometer.reading)}K   WIND: ${state.crosswind}kt`,
+      `BELTS: ${beltDir} (REV IN: ${nextRev})   PYRO: ${Math.round(state.pyrometer.reading)}K   WIND: ${state.crosswind}kt`,
       22,
       41
     );
