@@ -79,10 +79,10 @@
       { x: CANVAS_WIDTH - 58, y: 375, side: "right", glowPhase: 2.1 },
     ],
     sheaves: [
-      { id: 1, x: 150, y: 0, radius: 18, rotation: 0, filament: "red", temperature: 1050, cooldown: 0 },
-      { id: 2, x: 370, y: 0, radius: 18, rotation: 0, filament: "yellow", temperature: 820, cooldown: 0 },
-      { id: 3, x: 590, y: 0, radius: 18, rotation: 0, filament: "green", temperature: 580, cooldown: 0 },
-      { id: 4, x: 810, y: 0, radius: 18, rotation: 0, filament: "blue", temperature: 380, cooldown: 0 },
+      { id: 1, x: 150, y: 0, radius: 18, rotation: 0, filament: "blue", targetFilament: "red", regulatedTimer: 0, temperature: 380, cooldown: 0 },
+      { id: 2, x: 370, y: 0, radius: 18, rotation: 0, filament: "green", targetFilament: "yellow", regulatedTimer: 0, temperature: 580, cooldown: 0 },
+      { id: 3, x: 590, y: 0, radius: 18, rotation: 0, filament: "red", targetFilament: "green", regulatedTimer: 0, temperature: 1050, cooldown: 0 },
+      { id: 4, x: 810, y: 0, radius: 18, rotation: 0, filament: "yellow", targetFilament: "blue", regulatedTimer: 0, temperature: 820, cooldown: 0 },
     ],
     platforms: [
       { x: 240, y: 460, w: 180, h: 18, type: "conveyor", beltSpeed: 70 },
@@ -133,6 +133,11 @@
       togglePause();
     } else if (code === "KeyE" && state.gameState === GAME_STATES.PLAYING) {
       interactNearestSheave();
+    } else if (state.gameState === GAME_STATES.PLAYING) {
+      const colorMap = { Digit1: "red", Digit2: "yellow", Digit3: "green", Digit4: "blue" };
+      if (colorMap[code]) {
+        setNearestSheaveFilament(colorMap[code]);
+      }
     }
   });
 
@@ -271,12 +276,43 @@
     });
   }
 
+  function assignNewTargetFilament(sheave) {
+    const others = FILAMENT_ORDER.filter((c) => c !== sheave.filament);
+    sheave.targetFilament = others[Math.floor(Math.random() * others.length)];
+    sheave.regulatedTimer = 0;
+  }
+
+  function setSheaveFilament(sheave, color) {
+    if (sheave.filament === color) return;
+    sheave.filament = color;
+    sheave.cooldown = 0.25;
+    if (sheave.filament === sheave.targetFilament) {
+      state.score += 100;
+      sheave.regulatedTimer = 1.6;
+    } else {
+      state.score += 10;
+    }
+  }
+
   function cycleSheaveFilament(sheave) {
     const idx = FILAMENT_ORDER.indexOf(sheave.filament);
     const next = FILAMENT_ORDER[(idx + 1) % FILAMENT_ORDER.length];
-    sheave.filament = next;
-    sheave.cooldown = 0.25;
-    state.score += 10;
+    setSheaveFilament(sheave, next);
+  }
+
+  function setNearestSheaveFilament(color) {
+    let nearest = null;
+    let bestDist = Infinity;
+    for (const sheave of state.sheaves) {
+      const dist = Math.hypot(state.player.x - sheave.x, state.player.y - sheave.y);
+      if (dist < bestDist) {
+        bestDist = dist;
+        nearest = sheave;
+      }
+    }
+    if (nearest) {
+      setSheaveFilament(nearest, color);
+    }
   }
 
   function interactNearestSheave() {
@@ -382,6 +418,13 @@
       sheave.y = getCableY(sheave.x, 0);
       sheave.rotation += dt * 2.4;
       if (sheave.cooldown > 0) sheave.cooldown = Math.max(0, sheave.cooldown - dt);
+
+      if (sheave.filament === sheave.targetFilament && sheave.regulatedTimer > 0) {
+        sheave.regulatedTimer -= dt;
+        if (sheave.regulatedTimer <= 0) {
+          assignNewTargetFilament(sheave);
+        }
+      }
 
       const cfg = FILAMENT_CONFIG[sheave.filament];
       const targeted =
@@ -863,6 +906,23 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
       ctx.fillText(`${cfg.label} ${Math.round(sheave.temperature)}K`, 0, -sheave.radius - 24);
+
+      // Target color badge for kiln zone regulation
+      const targetCfg = FILAMENT_CONFIG[sheave.targetFilament];
+      const isMatched = sheave.filament === sheave.targetFilament;
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.strokeStyle = isMatched ? "#22c55e" : targetCfg.color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-34, sheave.radius + 6, 68, 18, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isMatched ? "#4ade80" : targetCfg.color;
+      ctx.font = "bold 10px monospace";
+      ctx.textBaseline = "middle";
+      ctx.fillText(isMatched ? "REGULATED" : `TGT: ${targetCfg.label}`, 0, sheave.radius + 15);
 
       ctx.restore();
     }
