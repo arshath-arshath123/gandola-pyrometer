@@ -32,6 +32,11 @@
     gameState: GAME_STATES.MENU,
     level: 1,
     crosswind: 0, // Disabled in Level 1
+    tutorial: {
+      active: true,
+      step: 0,
+      stepTimer: 0,
+    },
     score: 0,
     highScore: 0,
     activationCount: 0,
@@ -141,6 +146,8 @@
       togglePause();
     } else if (code === "KeyE" && state.gameState === GAME_STATES.PLAYING) {
       interactNearestSheave();
+    } else if (code === "KeyT" && state.gameState === GAME_STATES.PLAYING) {
+      state.tutorial.active = !state.tutorial.active;
     } else if (state.gameState === GAME_STATES.PLAYING) {
       const colorMap = { Digit1: "red", Digit2: "yellow", Digit3: "green", Digit4: "blue" };
       if (colorMap[code]) {
@@ -191,6 +198,9 @@
 
   function loadLevel(levelNum) {
     state.level = levelNum;
+    state.tutorial.active = levelNum === 1;
+    state.tutorial.step = 0;
+    state.tutorial.stepTimer = 0;
     if (levelNum === 1) {
       state.crosswind = 0; // Calm mountain tramway
       state.sheaves = [
@@ -383,6 +393,28 @@
     }
   }
 
+  function updateTutorial(dt) {
+    const tut = state.tutorial;
+    if (!tut.active) return;
+
+    tut.stepTimer += dt;
+    if (tut.step === 0 && (Math.abs(state.player.vx) > 0 || Math.abs(state.player.vy) > 0)) {
+      tut.step = 1;
+      tut.stepTimer = 0;
+    } else if (tut.step === 1 && state.pyrometer.active) {
+      tut.step = 2;
+      tut.stepTimer = 0;
+    } else if (tut.step === 2 && state.activationCount >= 1) {
+      tut.step = 3;
+      tut.stepTimer = 0;
+    } else if (tut.step === 3 && tut.stepTimer >= 3.0) {
+      tut.step = 4;
+      tut.stepTimer = 0;
+    } else if (tut.step === 4 && tut.stepTimer >= 4.0) {
+      tut.active = false;
+    }
+  }
+
   function update(dt) {
     if (state.gameState !== GAME_STATES.PAUSED) {
       updateEnvironment(dt);
@@ -509,6 +541,8 @@
         return;
       }
     }
+
+    updateTutorial(dt);
   }
 
   // Rendering System
@@ -1120,6 +1154,65 @@
     }
   }
 
+  function renderTutorial() {
+    if (!state.tutorial.active) return;
+
+    const steps = [
+      {
+        title: "1/5: PLAYER MOVEMENT",
+        text: "Use WASD or Arrow Keys to move the operator across the tramway.",
+      },
+      {
+        title: "2/5: PYROMETER INTERACTION",
+        text: "Aim with Mouse and Hold Left-Click or SPACE to scan a sheave.",
+      },
+      {
+        title: "3/5: FILAMENT COLOR MATCHING",
+        text: "Click a sheave (or press E / 1-4) to match its TGT color.",
+      },
+      {
+        title: "4/5: KILN TEMPERATURE REGULATION",
+        text: "Matched filaments cool the kiln toward its safe 600K target.",
+      },
+      {
+        title: "5/5: FRAGILE CORE PROTECTION",
+        text: "Keep cores below 900K! Overheating melts the fragile core.",
+      },
+    ];
+
+    const current = steps[state.tutorial.step];
+    if (!current) return;
+
+    const boxW = 620;
+    const boxH = 54;
+    const boxX = (CANVAS_WIDTH - boxW) / 2;
+    const boxY = CANVAS_HEIGHT - boxH - 12;
+
+    ctx.fillStyle = "rgba(10, 15, 28, 0.88)";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(boxX, boxY, boxW, boxH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 12px monospace";
+    ctx.fillText(current.title, boxX + 14, boxY + 9);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "11px monospace";
+    ctx.fillText("[T] Skip Tutorial  |  [P] Pause", boxX + boxW - 14, boxY + 10);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#f1f5f9";
+    ctx.font = "13px Segoe UI, sans-serif";
+    ctx.fillText(current.text, boxX + 14, boxY + 28);
+  }
+
   function renderOverlay(title, subtitle) {
     ctx.fillStyle = "rgba(7, 10, 16, 0.72)";
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
@@ -1145,6 +1238,9 @@
       renderPlayer();
       renderPyrometerBeamAndReticle();
       renderHUD();
+      if (state.gameState === GAME_STATES.PLAYING) {
+        renderTutorial();
+      }
     }
 
     if (state.gameState === GAME_STATES.MENU) {
