@@ -30,6 +30,8 @@
   // Custom State Variables
   const state = {
     gameState: GAME_STATES.MENU,
+    level: 1,
+    crosswind: 0, // Disabled in Level 1
     score: 0,
     highScore: 0,
     activationCount: 0,
@@ -187,6 +189,17 @@
     }
   });
 
+  function loadLevel(levelNum) {
+    state.level = levelNum;
+    if (levelNum === 1) {
+      state.crosswind = 0; // Calm mountain tramway
+      state.sheaves = [
+        { id: 1, x: 280, y: 0, radius: 18, rotation: 0, filament: "yellow", targetFilament: "red", regulatedTimer: 0, temperature: 480, targetTemp: 600, heatingRate: 16, coolingRate: 70, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+        { id: 2, x: 680, y: 0, radius: 18, rotation: 0, filament: "red", targetFilament: "yellow", regulatedTimer: 0, temperature: 460, targetTemp: 600, heatingRate: 18, coolingRate: 70, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+      ];
+    }
+  }
+
   // State Transitions
   function resetGameState() {
     state.score = 0;
@@ -194,6 +207,7 @@
     state.reversalNoticeTimer = 0;
     state.elapsedTime = 0;
     state.temperature = 320;
+    loadLevel(1);
     state.gondola.x = CANVAS_WIDTH / 2;
     state.gondola.y = 120;
     state.gondola.vx = 0;
@@ -1080,17 +1094,23 @@
 
   function renderHUD() {
     ctx.fillStyle = "rgba(10, 14, 23, 0.75)";
-    ctx.fillRect(12, 10, 390, 26);
+    ctx.fillRect(12, 10, 460, 26);
 
     ctx.fillStyle = "#f3f6ff";
     ctx.font = "14px monospace";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(
-      `SCORE: ${Math.floor(state.score)}   TEMP: ${Math.round(state.pyrometer.reading)}K   ACTS: ${state.activationCount}`,
+      `LVL: ${state.level}   SCORE: ${Math.floor(state.score)}   TEMP: ${Math.round(state.pyrometer.reading)}K   ACTS: ${state.activationCount}`,
       22,
       23
     );
+
+    if (state.level === 1 && state.elapsedTime < 8) {
+      ctx.fillStyle = "rgba(148, 163, 184, 0.9)";
+      ctx.font = "12px monospace";
+      ctx.fillText("Click a sheave or press E / 1-4 to match TGT color", 16, 48);
+    }
 
     if (state.reversalNoticeTimer > 0) {
       ctx.fillStyle = "rgba(245, 158, 11, 0.95)";
