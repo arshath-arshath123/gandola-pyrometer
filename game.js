@@ -248,18 +248,18 @@
         { progress: 0.42, speed: -0.035, lane: 1, color: "#10b981" },
       ];
     } else {
-      state.stageGoal = 10;
-      state.crosswind = 25;
+      state.stageGoal = 12;
+      state.crosswind = 34;
       state.sheaves = [
-        { id: 1, x: 165, y: 0, radius: 18, rotation: 0, filament: "blue", targetFilament: "red", regulatedTimer: 0, temperature: 520, targetTemp: 620, heatingRate: 22, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
-        { id: 2, x: 375, y: 0, radius: 18, rotation: 0, filament: "green", targetFilament: "yellow", regulatedTimer: 0, temperature: 540, targetTemp: 620, heatingRate: 24, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
-        { id: 3, x: 585, y: 0, radius: 18, rotation: 0, filament: "red", targetFilament: "green", regulatedTimer: 0, temperature: 500, targetTemp: 620, heatingRate: 24, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
-        { id: 4, x: 795, y: 0, radius: 18, rotation: 0, filament: "yellow", targetFilament: "blue", regulatedTimer: 0, temperature: 530, targetTemp: 620, heatingRate: 25, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+        { id: 1, x: 165, y: 0, radius: 18, rotation: 0, filament: "blue", targetFilament: "red", regulatedTimer: 0, temperature: 540, targetTemp: 620, heatingRate: 28, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+        { id: 2, x: 375, y: 0, radius: 18, rotation: 0, filament: "green", targetFilament: "yellow", regulatedTimer: 0, temperature: 560, targetTemp: 620, heatingRate: 30, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+        { id: 3, x: 585, y: 0, radius: 18, rotation: 0, filament: "red", targetFilament: "green", regulatedTimer: 0, temperature: 530, targetTemp: 620, heatingRate: 30, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+        { id: 4, x: 795, y: 0, radius: 18, rotation: 0, filament: "yellow", targetFilament: "blue", regulatedTimer: 0, temperature: 550, targetTemp: 620, heatingRate: 32, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
       ];
       state.platforms = [
-        { x: 170, y: 470, w: 150, h: 16, type: "conveyor", beltSpeed: 85, targetBeltSpeed: 85 },
-        { x: 405, y: 440, w: 150, h: 16, type: "conveyor", beltSpeed: -90, targetBeltSpeed: -90 },
-        { x: 640, y: 470, w: 150, h: 16, type: "conveyor", beltSpeed: 85, targetBeltSpeed: 85 },
+        { x: 170, y: 470, w: 150, h: 16, type: "conveyor", beltSpeed: 95, targetBeltSpeed: 95 },
+        { x: 405, y: 440, w: 150, h: 16, type: "conveyor", beltSpeed: -95, targetBeltSpeed: -95 },
+        { x: 640, y: 470, w: 150, h: 16, type: "conveyor", beltSpeed: 95, targetBeltSpeed: 95 },
         { x: 260, y: 360, w: 100, h: 14, type: "platform", beltSpeed: 0, targetBeltSpeed: 0 },
         { x: 430, y: 315, w: 100, h: 14, type: "platform", beltSpeed: 0, targetBeltSpeed: 0 },
         { x: 600, y: 360, w: 100, h: 14, type: "platform", beltSpeed: 0, targetBeltSpeed: 0 },
