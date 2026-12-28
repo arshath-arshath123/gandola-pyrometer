@@ -32,6 +32,8 @@
     gameState: GAME_STATES.MENU,
     score: 0,
     highScore: 0,
+    activationCount: 0,
+    reversalNoticeTimer: 0,
     elapsedTime: 0,
     envTime: 0,
     temperature: 320, // Kelvin baseline for pyrometer
@@ -184,6 +186,8 @@
   // State Transitions
   function resetGameState() {
     state.score = 0;
+    state.activationCount = 0;
+    state.reversalNoticeTimer = 0;
     state.elapsedTime = 0;
     state.temperature = 320;
     state.gondola.x = CANVAS_WIDTH / 2;
@@ -282,6 +286,15 @@
     sheave.regulatedTimer = 0;
   }
 
+  function reverseConveyors() {
+    for (const plat of state.platforms) {
+      if (plat.type === "conveyor") {
+        plat.beltSpeed *= -1;
+      }
+    }
+    state.reversalNoticeTimer = 1.6;
+  }
+
   function setSheaveFilament(sheave, color) {
     if (sheave.filament === color) return;
     sheave.filament = color;
@@ -289,6 +302,10 @@
     if (sheave.filament === sheave.targetFilament) {
       state.score += 100;
       sheave.regulatedTimer = 1.6;
+      state.activationCount += 1;
+      if (state.activationCount % 3 === 0) {
+        reverseConveyors();
+      }
     } else {
       state.score += 10;
     }
@@ -358,6 +375,9 @@
     }
 
     state.elapsedTime += dt;
+    if (state.reversalNoticeTimer > 0) {
+      state.reversalNoticeTimer = Math.max(0, state.reversalNoticeTimer - dt);
+    }
 
     // Player movement (WASD / Arrow keys)
     let moveX = 0;
@@ -993,17 +1013,24 @@
 
   function renderHUD() {
     ctx.fillStyle = "rgba(10, 14, 23, 0.75)";
-    ctx.fillRect(12, 10, 260, 26);
+    ctx.fillRect(12, 10, 390, 26);
 
     ctx.fillStyle = "#f3f6ff";
     ctx.font = "14px monospace";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(
-      `SCORE: ${Math.floor(state.score)}   TEMP: ${Math.round(state.pyrometer.reading)}K`,
+      `SCORE: ${Math.floor(state.score)}   TEMP: ${Math.round(state.pyrometer.reading)}K   ACTS: ${state.activationCount}`,
       22,
       23
     );
+
+    if (state.reversalNoticeTimer > 0) {
+      ctx.fillStyle = "rgba(245, 158, 11, 0.95)";
+      ctx.font = "bold 16px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("CONVEYOR DIRECTION REVERSED!", CANVAS_WIDTH / 2, 24);
+    }
   }
 
   function renderOverlay(title, subtitle) {
