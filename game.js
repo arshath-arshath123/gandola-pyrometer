@@ -79,10 +79,10 @@
       { x: CANVAS_WIDTH - 58, y: 375, side: "right", glowPhase: 2.1 },
     ],
     sheaves: [
-      { id: 1, x: 150, y: 0, radius: 18, rotation: 0, filament: "blue", targetFilament: "red", regulatedTimer: 0, temperature: 520, targetTemp: 620, heatingRate: 26, coolingRate: 65, cooldown: 0 },
-      { id: 2, x: 370, y: 0, radius: 18, rotation: 0, filament: "green", targetFilament: "yellow", regulatedTimer: 0, temperature: 560, targetTemp: 620, heatingRate: 28, coolingRate: 65, cooldown: 0 },
-      { id: 3, x: 590, y: 0, radius: 18, rotation: 0, filament: "red", targetFilament: "green", regulatedTimer: 0, temperature: 610, targetTemp: 620, heatingRate: 30, coolingRate: 65, cooldown: 0 },
-      { id: 4, x: 810, y: 0, radius: 18, rotation: 0, filament: "yellow", targetFilament: "blue", regulatedTimer: 0, temperature: 490, targetTemp: 620, heatingRate: 24, coolingRate: 65, cooldown: 0 },
+      { id: 1, x: 150, y: 0, radius: 18, rotation: 0, filament: "blue", targetFilament: "red", regulatedTimer: 0, temperature: 520, targetTemp: 620, heatingRate: 26, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+      { id: 2, x: 370, y: 0, radius: 18, rotation: 0, filament: "green", targetFilament: "yellow", regulatedTimer: 0, temperature: 560, targetTemp: 620, heatingRate: 28, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+      { id: 3, x: 590, y: 0, radius: 18, rotation: 0, filament: "red", targetFilament: "green", regulatedTimer: 0, temperature: 610, targetTemp: 620, heatingRate: 30, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
+      { id: 4, x: 810, y: 0, radius: 18, rotation: 0, filament: "yellow", targetFilament: "blue", regulatedTimer: 0, temperature: 490, targetTemp: 620, heatingRate: 24, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
     ],
     platforms: [
       { x: 240, y: 460, w: 180, h: 18, type: "conveyor", beltSpeed: 70 },
@@ -445,7 +445,15 @@
         state.pyrometer.reading = sheave.temperature;
       }
 
-      if (sheave.temperature >= state.maxTemperature) {
+      // Fragile core tolerance & melting threshold check
+      if (sheave.temperature > sheave.core.toleranceTemp) {
+        const excess = (sheave.temperature - sheave.core.toleranceTemp) / (sheave.core.meltingThreshold - sheave.core.toleranceTemp);
+        sheave.core.integrity = Math.max(0, sheave.core.integrity - (12 + excess * 28) * dt);
+      } else if (isMatched && sheave.core.integrity < 100) {
+        sheave.core.integrity = Math.min(100, sheave.core.integrity + 10 * dt);
+      }
+
+      if (sheave.temperature >= sheave.core.meltingThreshold || sheave.core.integrity <= 0) {
         triggerGameOver();
         return;
       }
@@ -936,6 +944,20 @@
       ctx.font = "bold 10px monospace";
       ctx.textBaseline = "middle";
       ctx.fillText(isMatched ? "REGULATED" : `TGT: ${targetCfg.label}`, 0, sheave.radius + 15);
+
+      // Fragile core overheat warning effect
+      if (sheave.temperature > sheave.core.toleranceTemp) {
+        const warnPulse = 0.5 + 0.5 * Math.sin(state.envTime * 14);
+        ctx.strokeStyle = `rgba(239, 68, 68, ${0.45 + warnPulse * 0.55})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, sheave.radius + 7 + warnPulse * 4, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = `rgba(248, 113, 113, ${0.65 + warnPulse * 0.35})`;
+        ctx.font = "bold 10px monospace";
+        ctx.fillText(`CORE ${Math.round(sheave.core.integrity)}%`, 0, sheave.radius + 34);
+      }
 
       ctx.restore();
     }
