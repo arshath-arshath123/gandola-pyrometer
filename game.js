@@ -87,9 +87,13 @@
       { id: 4, x: 810, y: 0, radius: 18, rotation: 0, filament: "yellow", targetFilament: "blue", regulatedTimer: 0, temperature: 490, targetTemp: 620, heatingRate: 24, coolingRate: 65, cooldown: 0, core: { toleranceTemp: 900, meltingThreshold: 1150, integrity: 100 } },
     ],
     platforms: [
-      { x: 240, y: 460, w: 180, h: 18, type: "conveyor", beltSpeed: 70 },
-      { x: 540, y: 460, w: 180, h: 18, type: "conveyor", beltSpeed: -70 },
-      { x: 390, y: 370, w: 180, h: 16, type: "platform", beltSpeed: 0 },
+      { x: 240, y: 460, w: 180, h: 18, type: "conveyor", beltSpeed: 70, targetBeltSpeed: 70 },
+      { x: 540, y: 460, w: 180, h: 18, type: "conveyor", beltSpeed: -70, targetBeltSpeed: -70 },
+      { x: 390, y: 370, w: 180, h: 16, type: "platform", beltSpeed: 0, targetBeltSpeed: 0 },
+    ],
+    conveyorCrates: [
+      { platformIndex: 0, x: 290, w: 18, h: 14 },
+      { platformIndex: 1, x: 640, w: 18, h: 14 },
     ],
     obstacles: [
       { x: 30, y: 381, w: 56, h: 44, type: "kiln" },
@@ -289,7 +293,7 @@
   function reverseConveyors() {
     for (const plat of state.platforms) {
       if (plat.type === "conveyor") {
-        plat.beltSpeed *= -1;
+        plat.targetBeltSpeed *= -1;
       }
     }
     state.reversalNoticeTimer = 1.6;
@@ -377,6 +381,19 @@
     state.elapsedTime += dt;
     if (state.reversalNoticeTimer > 0) {
       state.reversalNoticeTimer = Math.max(0, state.reversalNoticeTimer - dt);
+    }
+
+    // Smoothly animate conveyor belt speed & move conveyor crates
+    for (const plat of state.platforms) {
+      if (plat.type === "conveyor") {
+        plat.beltSpeed += (plat.targetBeltSpeed - plat.beltSpeed) * Math.min(1, dt * 6);
+      }
+    }
+    for (const crate of state.conveyorCrates) {
+      const plat = state.platforms[crate.platformIndex];
+      crate.x += plat.beltSpeed * dt;
+      if (crate.x < plat.x + 4) crate.x = plat.x + plat.w - crate.w - 4;
+      if (crate.x + crate.w > plat.x + plat.w - 4) crate.x = plat.x + 4;
     }
 
     // Player movement (WASD / Arrow keys)
@@ -588,6 +605,16 @@
       ctx.fill();
       ctx.restore();
     }
+
+    // Render objects riding on conveyor belts
+    for (const crate of state.conveyorCrates) {
+      const plat = state.platforms[crate.platformIndex];
+      ctx.fillStyle = "#b45309";
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(crate.x, plat.y - crate.h, crate.w, crate.h);
+      ctx.strokeRect(crate.x, plat.y - crate.h, crate.w, crate.h);
+    }
   }
 
   function renderTramwayCablesAndPylons() {
@@ -657,6 +684,16 @@
       ctx.fillRect(2, 20, 9, 7);
 
       ctx.restore();
+    }
+
+    // Render objects riding on conveyor belts
+    for (const crate of state.conveyorCrates) {
+      const plat = state.platforms[crate.platformIndex];
+      ctx.fillStyle = "#b45309";
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(crate.x, plat.y - crate.h, crate.w, crate.h);
+      ctx.strokeRect(crate.x, plat.y - crate.h, crate.w, crate.h);
     }
   }
 
@@ -729,6 +766,16 @@
 
       ctx.restore();
     }
+
+    // Render objects riding on conveyor belts
+    for (const crate of state.conveyorCrates) {
+      const plat = state.platforms[crate.platformIndex];
+      ctx.fillStyle = "#b45309";
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(crate.x, plat.y - crate.h, crate.w, crate.h);
+      ctx.strokeRect(crate.x, plat.y - crate.h, crate.w, crate.h);
+    }
   }
 
   function renderPlatforms() {
@@ -757,6 +804,16 @@
         }
       }
       ctx.restore();
+    }
+
+    // Render objects riding on conveyor belts
+    for (const crate of state.conveyorCrates) {
+      const plat = state.platforms[crate.platformIndex];
+      ctx.fillStyle = "#b45309";
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(crate.x, plat.y - crate.h, crate.w, crate.h);
+      ctx.strokeRect(crate.x, plat.y - crate.h, crate.w, crate.h);
     }
   }
 
@@ -980,6 +1037,16 @@
       }
 
       ctx.restore();
+    }
+
+    // Render objects riding on conveyor belts
+    for (const crate of state.conveyorCrates) {
+      const plat = state.platforms[crate.platformIndex];
+      ctx.fillStyle = "#b45309";
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(crate.x, plat.y - crate.h, crate.w, crate.h);
+      ctx.strokeRect(crate.x, plat.y - crate.h, crate.w, crate.h);
     }
   }
 
