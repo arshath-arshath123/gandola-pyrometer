@@ -34,6 +34,9 @@
     level: 1,
     stageGoal: 6,
     crosswind: 0, // Disabled in Level 1
+    swayAngle: 0,
+    swaySpeed: 2.2,
+    windPhase: 0,
     tutorial: {
       active: true,
       step: 0,
@@ -547,6 +550,15 @@
     p.x += p.vx * dt;
     p.y += p.vy * dt;
 
+    // Active crosswind cable sway (Level 2+)
+    if (state.crosswind > 0) {
+      state.windPhase += state.swaySpeed * dt;
+      state.swayAngle = Math.sin(state.windPhase) * (state.crosswind * 0.0045);
+      p.x += Math.sin(state.windPhase * 0.8) * (state.crosswind * 0.5) * dt;
+    } else {
+      state.swayAngle = 0;
+    }
+
     resolveCollisions(dt);
 
     if (moveX !== 0) {
@@ -973,6 +985,11 @@
     const { x, y, width, height } = state.gondola;
     const cableY = getCableY(x, 0);
 
+    ctx.save();
+    ctx.translate(x, cableY);
+    ctx.rotate(state.swayAngle);
+    ctx.translate(-x, -cableY);
+
     // Suspension arm to main cable
     ctx.strokeStyle = "#cbd5e1";
     ctx.lineWidth = 3;
@@ -1004,6 +1021,8 @@
     // Pyrometer turret mount underneath
     ctx.fillStyle = "#334155";
     ctx.fillRect(x - 8, y + height / 2 - 2, 16, 7);
+
+    ctx.restore();
   }
 
   function renderPlayer() {
@@ -1264,7 +1283,7 @@
     ctx.fillStyle = "#94a3b8";
     ctx.font = "12px monospace";
     ctx.fillText(
-      `BELTS: ${beltDir}   PYRO: ${Math.round(state.pyrometer.reading)}K`,
+      `BELTS: ${beltDir}   PYRO: ${Math.round(state.pyrometer.reading)}K   WIND: ${state.crosswind}kt`,
       22,
       41
     );
