@@ -24,13 +24,14 @@
     score: 0,
     highScore: 0,
     elapsedTime: 0,
+    envTime: 0,
     temperature: 320, // Kelvin baseline for pyrometer
     maxTemperature: 1200,
     gondola: {
       x: CANVAS_WIDTH / 2,
       y: 120,
-      width: 64,
-      height: 36,
+      width: 68,
+      height: 38,
       speed: 280,
       vx: 0,
       vy: 0,
@@ -41,6 +42,21 @@
       active: false,
       reading: 320,
     },
+    clouds: [
+      { x: 110, y: 78, scale: 1.0, speed: 14, alpha: 0.72 },
+      { x: 370, y: 118, scale: 0.75, speed: 9, alpha: 0.55 },
+      { x: 640, y: 66, scale: 1.2, speed: 18, alpha: 0.68 },
+      { x: 860, y: 134, scale: 0.85, speed: 11, alpha: 0.5 },
+    ],
+    ambientCabins: [
+      { progress: 0.15, speed: 0.045, lane: 0, color: "#3b82f6" },
+      { progress: 0.68, speed: 0.045, lane: 0, color: "#e11d48" },
+      { progress: 0.42, speed: -0.035, lane: 1, color: "#10b981" },
+    ],
+    kilnStations: [
+      { x: 58, y: 405, side: "left", glowPhase: 0 },
+      { x: CANVAS_WIDTH - 58, y: 375, side: "right", glowPhase: 2.1 },
+    ],
   };
 
   // Input State (Keyboard & Mouse)
@@ -143,7 +159,28 @@
   }
 
   // Update Logic
+  function updateEnvironment(dt) {
+    state.envTime += dt;
+
+    for (const cloud of state.clouds) {
+      cloud.x += cloud.speed * dt;
+      if (cloud.x - 90 * cloud.scale > CANVAS_WIDTH) {
+        cloud.x = -90 * cloud.scale;
+      }
+    }
+
+    for (const cabin of state.ambientCabins) {
+      cabin.progress += cabin.speed * dt;
+      if (cabin.progress > 1.08) cabin.progress = -0.08;
+      if (cabin.progress < -0.08) cabin.progress = 1.08;
+    }
+  }
+
   function update(dt) {
+    if (state.gameState !== GAME_STATES.PAUSED) {
+      updateEnvironment(dt);
+    }
+
     if (state.gameState !== GAME_STATES.PLAYING) {
       return;
     }
@@ -184,47 +221,282 @@
   }
 
   // Rendering System
-  function renderBackground() {
-    const grad = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
-    grad.addColorStop(0, "#0b101b");
-    grad.addColorStop(1, "#181d2c");
-    ctx.fillStyle = grad;
+  function getCableY(x, lane) {
+    const t = x / CANVAS_WIDTH;
+    const sag = Math.sin(t * Math.PI) * (lane === 0 ? 22 : 16);
+    const base = lane === 0 ? 48 : 94;
+    const slope = lane === 0 ? -10 * (t - 0.5) : 14 * (t - 0.5);
+    return base + sag + slope;
+  }
+
+  function renderSkyAndMountains() {
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+    skyGrad.addColorStop(0, "#0b192c");
+    skyGrad.addColorStop(0.45, "#1b3b5f");
+    skyGrad.addColorStop(0.78, "#3e6282");
+    skyGrad.addColorStop(1, "#1e2736");
+    ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-    // Subtle arcade grid
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.04)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= CANVAS_WIDTH; x += 48) {
+    // Distant alpine sun/moon glow
+    const sunGrad = ctx.createRadialGradient(740, 110, 8, 740, 110, 140);
+    sunGrad.addColorStop(0, "rgba(255, 232, 190, 0.85)");
+    sunGrad.addColorStop(0.3, "rgba(255, 190, 130, 0.25)");
+    sunGrad.addColorStop(1, "rgba(255, 190, 130, 0)");
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(600, 0, 280, 250);
+
+    // Far snowy mountain range
+    ctx.fillStyle = "#2b425c";
+    ctx.beginPath();
+    ctx.moveTo(0, 440);
+    ctx.lineTo(130, 240);
+    ctx.lineTo(260, 340);
+    ctx.lineTo(410, 195);
+    ctx.lineTo(560, 315);
+    ctx.lineTo(710, 210);
+    ctx.lineTo(850, 305);
+    ctx.lineTo(CANVAS_WIDTH, 235);
+    ctx.lineTo(CANVAS_WIDTH, CANVAS_HEIGHT);
+    ctx.lineTo(0, CANVAS_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Snow caps on far peaks
+    ctx.fillStyle = "#d8e9f7";
+    const farPeaks = [
+      [130, 240, 85, 295, 175, 295],
+      [410, 195, 355, 260, 465, 260],
+      [710, 210, 655, 270, 765, 270],
+    ];
+    for (const [px, py, lx, ly, rx, ry] of farPeaks) {
       ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, CANVAS_HEIGHT);
+      ctx.moveTo(px, py);
+      ctx.lineTo(lx, ly);
+      ctx.lineTo(px - 10, ly - 10);
+      ctx.lineTo(px + 12, ly + 4);
+      ctx.lineTo(rx, ry);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Midground snowy ridge
+    ctx.fillStyle = "#1f3045";
+    ctx.beginPath();
+    ctx.moveTo(0, 480);
+    ctx.lineTo(95, 350);
+    ctx.lineTo(230, 420);
+    ctx.lineTo(350, 320);
+    ctx.lineTo(500, 430);
+    ctx.lineTo(645, 330);
+    ctx.lineTo(800, 415);
+    ctx.lineTo(CANVAS_WIDTH, 345);
+    ctx.lineTo(CANVAS_WIDTH, CANVAS_HEIGHT);
+    ctx.lineTo(0, CANVAS_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Snow highlights on midground ridge
+    ctx.fillStyle = "rgba(220, 238, 255, 0.72)";
+    const midPeaks = [
+      [350, 320, 310, 360, 390, 360],
+      [645, 330, 605, 370, 685, 370],
+    ];
+    for (const [px, py, lx, ly, rx, ry] of midPeaks) {
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(lx, ly);
+      ctx.lineTo(px, ly - 8);
+      ctx.lineTo(rx, ry);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  function renderClouds() {
+    for (const cloud of state.clouds) {
+      ctx.save();
+      ctx.translate(cloud.x, cloud.y);
+      ctx.scale(cloud.scale, cloud.scale);
+      ctx.fillStyle = `rgba(225, 238, 252, ${cloud.alpha})`;
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.arc(24, -6, 26, 0, Math.PI * 2);
+      ctx.arc(52, 0, 20, 0, Math.PI * 2);
+      ctx.arc(26, 10, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function renderTramwayCablesAndPylons() {
+    // Support pylons
+    const pylonXs = [150, CANVAS_WIDTH - 150];
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 4;
+    for (const px of pylonXs) {
+      const topY = getCableY(px, 0) - 6;
+      ctx.beginPath();
+      ctx.moveTo(px - 18, CANVAS_HEIGHT);
+      ctx.lineTo(px - 4, topY);
+      ctx.lineTo(px + 4, topY);
+      ctx.lineTo(px + 18, CANVAS_HEIGHT);
+      ctx.stroke();
+
+      // Crossbar
+      ctx.beginPath();
+      ctx.moveTo(px - 20, topY + 6);
+      ctx.lineTo(px + 20, topY + 6);
       ctx.stroke();
     }
-    for (let y = 0; y <= CANVAS_HEIGHT; y += 48) {
+
+    // Background tramway cables (lane 0 & lane 1)
+    for (let lane = 0; lane < 2; lane++) {
+      ctx.strokeStyle = lane === 0 ? "#64748b" : "#475569";
+      ctx.lineWidth = lane === 0 ? 2.5 : 1.8;
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(CANVAS_WIDTH, y);
+      for (let x = 0; x <= CANVAS_WIDTH; x += 24) {
+        const y = getCableY(x, lane);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
       ctx.stroke();
     }
+
+    // Ambient background gondola cabins
+    for (const cabin of state.ambientCabins) {
+      const cx = cabin.progress * CANVAS_WIDTH;
+      const cy = getCableY(cx, cabin.lane);
+      const scale = cabin.lane === 0 ? 0.85 : 0.65;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+
+      // Hanger arm
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 16);
+      ctx.stroke();
+
+      // Cabin body
+      ctx.fillStyle = cabin.color;
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(-16, 16, 32, 20, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cabin windows
+      ctx.fillStyle = "#bae6fd";
+      ctx.fillRect(-11, 20, 9, 7);
+      ctx.fillRect(2, 20, 9, 7);
+
+      ctx.restore();
+    }
+  }
+
+  function renderRockyCliffsAndKilns() {
+    // Left rocky cliff
+    ctx.fillStyle = "#262b38";
+    ctx.beginPath();
+    ctx.moveTo(0, 320);
+    ctx.lineTo(95, 365);
+    ctx.lineTo(135, 445);
+    ctx.lineTo(185, 530);
+    ctx.lineTo(220, CANVAS_HEIGHT);
+    ctx.lineTo(0, CANVAS_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right rocky cliff
+    ctx.fillStyle = "#222733";
+    ctx.beginPath();
+    ctx.moveTo(CANVAS_WIDTH, 295);
+    ctx.lineTo(CANVAS_WIDTH - 105, 345);
+    ctx.lineTo(CANVAS_WIDTH - 145, 435);
+    ctx.lineTo(CANVAS_WIDTH - 200, 535);
+    ctx.lineTo(CANVAS_WIDTH - 235, CANVAS_HEIGHT);
+    ctx.lineTo(CANVAS_WIDTH, CANVAS_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Valley floor
+    ctx.fillStyle = "#161b24";
+    ctx.fillRect(0, CANVAS_HEIGHT - 26, CANVAS_WIDTH, 26);
+
+    // Industrial kiln stations
+    for (const kiln of state.kilnStations) {
+      const pulse = 0.65 + 0.35 * Math.sin(state.envTime * 4.2 + kiln.glowPhase);
+
+      ctx.save();
+      ctx.translate(kiln.x, kiln.y);
+
+      // Smokestack
+      ctx.fillStyle = "#3b4252";
+      ctx.fillRect(-14, -56, 12, 34);
+
+      // Rising animated smoke puffs
+      for (let i = 0; i < 3; i++) {
+        const puffT = ((state.envTime * 0.45 + i * 0.33 + kiln.glowPhase) % 1);
+        const puffY = -62 - puffT * 46;
+        const puffX = -8 + Math.sin(state.envTime * 2 + i) * 6;
+        const puffR = 5 + puffT * 9;
+        ctx.fillStyle = `rgba(180, 192, 210, ${(1 - puffT) * 0.32})`;
+        ctx.beginPath();
+        ctx.arc(puffX, puffY, puffR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Kiln housing
+      ctx.fillStyle = "#475569";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-28, -24, 56, 44, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing furnace vent
+      ctx.fillStyle = `rgba(255, 115, 36, ${pulse})`;
+      ctx.beginPath();
+      ctx.roundRect(-14, -8, 28, 18, 4);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
+  function renderBackground() {
+    renderSkyAndMountains();
+    renderClouds();
+    renderTramwayCablesAndPylons();
+    renderRockyCliffsAndKilns();
   }
 
   function renderGondola() {
     const { x, y, width, height } = state.gondola;
+    const cableY = getCableY(x, 0);
 
-    // Suspension cable
-    ctx.strokeStyle = "#5b6b8c";
-    ctx.lineWidth = 2;
+    // Suspension arm to main cable
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(0, 42);
-    ctx.lineTo(CANVAS_WIDTH, 42);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(x, 42);
+    ctx.moveTo(x, cableY);
     ctx.lineTo(x, y - height / 2);
     ctx.stroke();
 
-    // Gondola body
+    // Trolley wheel on cable
+    ctx.fillStyle = "#f8fafc";
+    ctx.beginPath();
+    ctx.arc(x, cableY, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gondola cabin body
     ctx.fillStyle = "#ff7a33";
     ctx.strokeStyle = "#ffd1a8";
     ctx.lineWidth = 2;
@@ -232,6 +504,15 @@
     ctx.roundRect(x - width / 2, y - height / 2, width, height, 8);
     ctx.fill();
     ctx.stroke();
+
+    // Cabin windows
+    ctx.fillStyle = "#bae6fd";
+    ctx.fillRect(x - 22, y - 10, 18, 12);
+    ctx.fillRect(x + 4, y - 10, 18, 12);
+
+    // Pyrometer turret mount underneath
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(x - 8, y + height / 2 - 2, 16, 7);
   }
 
   function renderPyrometerBeamAndReticle() {
