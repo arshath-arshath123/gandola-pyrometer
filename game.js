@@ -18,6 +18,15 @@
     GAME_OVER: "GAME_OVER",
   });
 
+  // Filament Color States for Cable-Sheave Pyrometer
+  const FILAMENT_ORDER = ["red", "yellow", "green", "blue"];
+  const FILAMENT_CONFIG = Object.freeze({
+    red: { label: "RED", color: "#ef4444", glow: "rgba(239, 68, 68, 0.7)", targetTemp: 1050 },
+    yellow: { label: "YLW", color: "#facc15", glow: "rgba(250, 204, 21, 0.7)", targetTemp: 820 },
+    green: { label: "GRN", color: "#22c55e", glow: "rgba(34, 197, 94, 0.7)", targetTemp: 580 },
+    blue: { label: "BLU", color: "#38bdf8", glow: "rgba(56, 189, 248, 0.7)", targetTemp: 380 },
+  });
+
   // Custom State Variables
   const state = {
     gameState: GAME_STATES.MENU,
@@ -69,6 +78,12 @@
       { x: 58, y: 405, side: "left", glowPhase: 0 },
       { x: CANVAS_WIDTH - 58, y: 375, side: "right", glowPhase: 2.1 },
     ],
+    sheaves: [
+      { id: 1, x: 150, y: 0, radius: 18, rotation: 0, filament: "red", temperature: 1050, cooldown: 0 },
+      { id: 2, x: 370, y: 0, radius: 18, rotation: 0, filament: "yellow", temperature: 820, cooldown: 0 },
+      { id: 3, x: 590, y: 0, radius: 18, rotation: 0, filament: "green", temperature: 580, cooldown: 0 },
+      { id: 4, x: 810, y: 0, radius: 18, rotation: 0, filament: "blue", temperature: 380, cooldown: 0 },
+    ],
   };
 
   // Input State (Keyboard & Mouse)
@@ -105,6 +120,8 @@
       }
     } else if (code === "KeyP" || code === "Escape") {
       togglePause();
+    } else if (code === "KeyE" && state.gameState === GAME_STATES.PLAYING) {
+      interactNearestSheave();
     }
   });
 
@@ -130,6 +147,15 @@
 
     if (state.gameState === GAME_STATES.MENU || state.gameState === GAME_STATES.GAME_OVER) {
       startGame();
+    } else if (state.gameState === GAME_STATES.PLAYING) {
+      for (const sheave of state.sheaves) {
+        const dx = pos.x - sheave.x;
+        const dy = pos.y - sheave.y;
+        if (Math.hypot(dx, dy) <= sheave.radius + 16) {
+          cycleSheaveFilament(sheave);
+          break;
+        }
+      }
     }
   });
 
@@ -175,6 +201,29 @@
   function triggerGameOver() {
     state.highScore = Math.max(state.highScore, Math.floor(state.score));
     state.gameState = GAME_STATES.GAME_OVER;
+  }
+
+  function cycleSheaveFilament(sheave) {
+    const idx = FILAMENT_ORDER.indexOf(sheave.filament);
+    const next = FILAMENT_ORDER[(idx + 1) % FILAMENT_ORDER.length];
+    sheave.filament = next;
+    sheave.cooldown = 0.25;
+    state.score += 10;
+  }
+
+  function interactNearestSheave() {
+    let nearest = null;
+    let bestDist = Infinity;
+    for (const sheave of state.sheaves) {
+      const dist = Math.hypot(state.player.x - sheave.x, state.player.y - sheave.y);
+      if (dist < bestDist) {
+        bestDist = dist;
+        nearest = sheave;
+      }
+    }
+    if (nearest) {
+      cycleSheaveFilament(nearest);
+    }
   }
 
   // Update Logic
@@ -257,6 +306,24 @@
     const targetGondolaX = p.x;
     state.gondola.x += (targetGondolaX - state.gondola.x) * Math.min(1, dt * 5);
     state.gondola.y = getCableY(state.gondola.x, 0) + 56;
+
+    // Update cable-sheave pyrometer mechanisms
+    for (const sheave of state.sheaves) {
+      sheave.y = getCableY(sheave.x, 0);
+      sheave.rotation += dt * 2.4;
+      if (sheave.cooldown > 0) sheave.cooldown = Math.max(0, sheave.cooldown - dt);
+
+      const cfg = FILAMENT_CONFIG[sheave.filament];
+      const targeted =
+        state.pyrometer.active &&
+        Math.hypot(state.pyrometer.aimX - sheave.x, state.pyrometer.aimY - sheave.y) <= sheave.radius + 18;
+
+      const targetTemp = targeted ? Math.min(state.maxTemperature, cfg.targetTemp + 150) : cfg.targetTemp;
+      sheave.temperature += (targetTemp - sheave.temperature) * Math.min(1, dt * 3.5);
+      if (targeted) {
+        state.pyrometer.reading = sheave.temperature;
+      }
+    }
   }
 
   // Rendering System
@@ -630,6 +697,77 @@
     ctx.restore();
   }
 
+  function renderSheaves() {
+    for (const sheave of state.sheaves) {
+      const cfg = FILAMENT_CONFIG[sheave.filament];
+      const y = sheave.y || getCableY(sheave.x, 0);
+
+      ctx.save();
+      ctx.translate(sheave.x, y);
+
+      // Filament glow halo
+      const glowGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, sheave.radius + 12);
+      glowGrad.addColorStop(0, cfg.glow);
+      glowGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glowGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, sheave.radius + 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sheave wheel
+      ctx.fillStyle = "#1e293b";
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, sheave.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rotating spokes
+      ctx.save();
+      ctx.rotate(sheave.rotation);
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * (sheave.radius - 3), Math.sin(a) * (sheave.radius - 3));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Filament core indicator (Red / Yellow / Green / Blue)
+      ctx.fillStyle = cfg.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Temperature indicator bar & Kelvin readout
+      const barW = 54;
+      const barH = 6;
+      const fillRatio = Math.max(0, Math.min(1, (sheave.temperature - 300) / (state.maxTemperature - 300)));
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fillRect(-barW / 2, -sheave.radius - 22, barW, barH);
+
+      ctx.fillStyle = cfg.color;
+      ctx.fillRect(-barW / 2, -sheave.radius - 22, barW * fillRatio, barH);
+
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-barW / 2, -sheave.radius - 22, barW, barH);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 11px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(`${cfg.label} ${Math.round(sheave.temperature)}K`, 0, -sheave.radius - 24);
+
+      ctx.restore();
+    }
+  }
+
   function renderPyrometerBeamAndReticle() {
     const { x, y } = state.gondola;
     const { aimX, aimY, active } = state.pyrometer;
@@ -693,6 +831,7 @@
     renderBackground();
 
     if (state.gameState === GAME_STATES.PLAYING || state.gameState === GAME_STATES.PAUSED) {
+      renderSheaves();
       renderGondola();
       renderPlayer();
       renderPyrometerBeamAndReticle();
