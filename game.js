@@ -79,10 +79,10 @@
       { x: CANVAS_WIDTH - 58, y: 375, side: "right", glowPhase: 2.1 },
     ],
     sheaves: [
-      { id: 1, x: 150, y: 0, radius: 18, rotation: 0, filament: "blue", targetFilament: "red", regulatedTimer: 0, temperature: 380, cooldown: 0 },
-      { id: 2, x: 370, y: 0, radius: 18, rotation: 0, filament: "green", targetFilament: "yellow", regulatedTimer: 0, temperature: 580, cooldown: 0 },
-      { id: 3, x: 590, y: 0, radius: 18, rotation: 0, filament: "red", targetFilament: "green", regulatedTimer: 0, temperature: 1050, cooldown: 0 },
-      { id: 4, x: 810, y: 0, radius: 18, rotation: 0, filament: "yellow", targetFilament: "blue", regulatedTimer: 0, temperature: 820, cooldown: 0 },
+      { id: 1, x: 150, y: 0, radius: 18, rotation: 0, filament: "blue", targetFilament: "red", regulatedTimer: 0, temperature: 520, targetTemp: 620, heatingRate: 26, coolingRate: 65, cooldown: 0 },
+      { id: 2, x: 370, y: 0, radius: 18, rotation: 0, filament: "green", targetFilament: "yellow", regulatedTimer: 0, temperature: 560, targetTemp: 620, heatingRate: 28, coolingRate: 65, cooldown: 0 },
+      { id: 3, x: 590, y: 0, radius: 18, rotation: 0, filament: "red", targetFilament: "green", regulatedTimer: 0, temperature: 610, targetTemp: 620, heatingRate: 30, coolingRate: 65, cooldown: 0 },
+      { id: 4, x: 810, y: 0, radius: 18, rotation: 0, filament: "yellow", targetFilament: "blue", regulatedTimer: 0, temperature: 490, targetTemp: 620, heatingRate: 24, coolingRate: 65, cooldown: 0 },
     ],
     platforms: [
       { x: 240, y: 460, w: 180, h: 18, type: "conveyor", beltSpeed: 70 },
@@ -426,15 +426,28 @@
         }
       }
 
-      const cfg = FILAMENT_CONFIG[sheave.filament];
+      const isMatched = sheave.filament === sheave.targetFilament;
       const targeted =
         state.pyrometer.active &&
         Math.hypot(state.pyrometer.aimX - sheave.x, state.pyrometer.aimY - sheave.y) <= sheave.radius + 18;
 
-      const targetTemp = targeted ? Math.min(state.maxTemperature, cfg.targetTemp + 150) : cfg.targetTemp;
-      sheave.temperature += (targetTemp - sheave.temperature) * Math.min(1, dt * 3.5);
+      if (isMatched) {
+        // Regulate temperature toward safe target
+        const diff = sheave.targetTemp - sheave.temperature;
+        const step = sheave.coolingRate * dt;
+        sheave.temperature += Math.abs(diff) <= step ? diff : Math.sign(diff) * step;
+      } else {
+        // Unregulated kiln heats up
+        sheave.temperature = Math.min(state.maxTemperature, sheave.temperature + sheave.heatingRate * dt);
+      }
+
       if (targeted) {
         state.pyrometer.reading = sheave.temperature;
+      }
+
+      if (sheave.temperature >= state.maxTemperature) {
+        triggerGameOver();
+        return;
       }
     }
   }
